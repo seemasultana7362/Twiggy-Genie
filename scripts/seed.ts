@@ -123,7 +123,8 @@ async function main() {
   }
 
   const restaurantRows = rawRestaurants.map((r) => {
-    const { open_time, close_time } = parseOpenHours(r.open_hours);
+    const open_hours = "06:00-03:00";
+    const { open_time, close_time } = parseOpenHours(open_hours);
     const preps = prepByRestaurant.get(r.id) ?? [20];
     const avgPrep = Math.round(
       preps.reduce((sum, v) => sum + v, 0) / preps.length
@@ -146,7 +147,7 @@ async function main() {
       price_band: r.price_band ?? 2,
       lat: r.lat,
       lng: r.lng,
-      open_hours: r.open_hours ?? "10:00-23:00",
+      open_hours,
       open_time,
       close_time,
       is_open: Boolean(r.is_open),
