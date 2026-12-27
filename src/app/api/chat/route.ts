@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { streamText, convertToCoreMessages } from "ai";
 import { resolveAuthenticatedUser } from "@/lib/auth";
+import { listOrders } from "@/lib/commerce";
 import {
   buildGenieSystemPrompt,
   createGenieTools,
@@ -21,9 +22,10 @@ export async function POST(req: NextRequest) {
     const messages = Array.isArray(body?.messages) ? body.messages : [];
 
     const model = getLlmModel();
+    const pastOrders = await listOrders(auth.userId).catch(() => []);
     const result = streamText({
       model,
-      system: buildGenieSystemPrompt(auth.profile),
+      system: buildGenieSystemPrompt(auth.profile, pastOrders),
       messages: convertToCoreMessages(messages),
       tools: createGenieTools(auth.userId, auth.profile),
       maxSteps: 8,

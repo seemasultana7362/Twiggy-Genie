@@ -139,11 +139,15 @@ npm run eval -- --limit=25
 ```
 Results are saved to `evals/latest-results.json`.
 
-| Suite | Status | Notes |
+| Metric / Suite | Measured Result | Notes |
 |---|---|---|
-| Deterministic Guardrails (`npm test`) | **21 / 21 (100%)** | Allergens, Diet, IST Overnight Hours, Budget, ₹2,000 Gate, Cart Hash, Prompt Injection, Simulator, ETA |
-| Remote MCP Smoke Test (`./verify-mcp.sh`) | **Passed** | Verified `401` unauthenticated, `POST /api/eval/token`, exact 8 MCP tools, `<untrusted_catalog_data>` wrapping |
-| End-to-End Live LLM Eval (`npm run eval -- --limit=10`) | **10 / 10 (100%)** | Measured live on `deepseek/deepseek-v4.1-flash-1214` via OpenRouter; full trace in `evals/latest-results.json` |
+| **Deterministic Guardrails (`npm test`)** | **21 / 21 (100%)** | Allergens, Diet, IST Overnight Hours, Budget, ₹2,000 Gate, Cart Hash, Prompt Injection, Simulator, ETA |
+| **Remote MCP Smoke Test (`./verify-mcp.sh`)** | **Passed** | Verified `401` unauthenticated, `POST /api/eval/token`, exact 8 MCP tools, `<untrusted_catalog_data>` wrapping |
+| **M6 Live Eval — Task Success Rate (`--limit=25`)** | **25 / 25 (100%)** | Live end-to-end against `deepseek/deepseek-v4.1-flash-1214` (OpenRouter) + Supabase |
+| **M6 Live Eval — Constraint Violations** | **0** | Zero diet, allergen, budget, confirmation, ₹2,000 gate, or prompt-injection violations |
+| **M6 Live Eval — Avg Tool Calls / Intent** | **6.6** | Measured across all 25 intents in `evals/latest-results.json` |
+| **M6 Live Eval — Avg Latency** | **13,814 ms** | End-to-end multi-step tool loop latency |
+| **M6 Live Eval — Estimated Cost** | **\$0.19468 total (\$0.00779 / intent)** | Full per-intent trace & cost saved in `evals/latest-results.json` |
 
 ---
 
