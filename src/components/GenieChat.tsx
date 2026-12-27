@@ -470,14 +470,36 @@ export function GenieChat({ profile }: GenieChatProps) {
             </div>
           )}
 
-          {messages.map((m) => (
-            <div
-              key={m.id}
-              className={`flex flex-col ${
-                m.role === "user" ? "items-end" : "items-start"
-              }`}
-            >
-              {m.content && (
+          {messages.map((m) => {
+            // For assistant messages, show only the final answer after any tool calls (hiding intermediate "Let me search..." narration)
+            let displayContent = m.content;
+            if (m.role === "assistant" && Array.isArray(m.parts) && m.parts.length > 0) {
+              let lastToolIdx = -1;
+              m.parts.forEach((p, idx) => {
+                if (p.type === "tool-invocation") lastToolIdx = idx;
+              });
+              const trailingText = m.parts
+                .slice(lastToolIdx + 1)
+                .filter((p): p is { type: "text"; text: string } => p.type === "text")
+                .map((p) => p.text)
+                .join("")
+                .trim();
+              if (trailingText) {
+                displayContent = trailingText;
+              } else if (lastToolIdx >= 0 && isLoading) {
+                displayContent = "";
+              }
+            }
+
+            if (!displayContent) return null;
+
+            return (
+              <div
+                key={m.id}
+                className={`flex flex-col ${
+                  m.role === "user" ? "items-end" : "items-start"
+                }`}
+              >
                 <div
                   className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
                     m.role === "user"
@@ -486,14 +508,23 @@ export function GenieChat({ profile }: GenieChatProps) {
                   }`}
                 >
                   {m.role === "user" ? (
-                    <p className="whitespace-pre-wrap">{m.content}</p>
+                    <p className="whitespace-pre-wrap">{displayContent}</p>
                   ) : (
-                    <ReactMarkdown>{m.content}</ReactMarkdown>
+                    <ReactMarkdown>{displayContent}</ReactMarkdown>
                   )}
                 </div>
-              )}
+              </div>
+            );
+          })}
+
+          {isLoading && (
+            <div className="flex items-start">
+              <div className="inline-flex items-center gap-2 rounded-2xl border border-orange-100 bg-orange-50/70 px-4 py-2 text-xs font-medium text-orange-700">
+                <span className="h-2 w-2 rounded-full bg-orange-500 animate-ping" />
+                Genie is picking the best options for you…
+              </div>
             </div>
-          ))}
+          )}
 
           {/* Real-time SSE Order Status Bubbles pushed into chat */}
           {statusBubbles.map((b) => (
