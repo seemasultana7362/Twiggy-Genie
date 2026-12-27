@@ -126,6 +126,7 @@ export function buildGenieSystemPrompt(
     - 1 short warm opener (max 8 words)
     - 2–3 ultra-clean one-line bullets: **Dish** — Restaurant · ₹price · ~ETA
     - 1 short closing question (e.g. "Which one should I add?")
+  - **NEVER use Markdown tables** (no pipe characters or separator rows). Always use clean bullet points — even for order previews (e.g. "• 1× Dish — ₹price", "• Subtotal ₹X · GST ₹Y · Delivery ₹Z · **Total ₹T** · ~ETA").
   - No long descriptions, no extra math breakdowns until preview_order, no mentioning internal rules or profile labels unless something is blocked. Use INR (₹).`;
 }
 
