@@ -1,7 +1,6 @@
 import Link from "next/link";
-import { Zap, Heart, Gift, Store, ArrowRight } from "lucide-react";
+import { Zap, Heart, Gift, Store, ArrowRight, Sparkles } from "lucide-react";
 import { resolveAuthenticatedUser } from "@/lib/auth";
-import { GenieChat } from "@/components/GenieChat";
 
 export const dynamic = "force-dynamic";
 
@@ -9,65 +8,57 @@ const FOOD_SHOWCASE = [
   {
     name: "Biryani",
     tag: "Meghana & Dum",
-    emoji: "🍛",
-    bg: "from-amber-100 via-orange-50 to-white",
-    border: "border-orange-200/80",
+    image:
+      "https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=400&q=80",
     delay: "0s",
   },
   {
     name: "Ice Cream",
     tag: "Corner House DBC",
-    emoji: "🍨",
-    bg: "from-pink-100 via-rose-50 to-white",
-    border: "border-rose-200/80",
+    image:
+      "https://images.unsplash.com/photo-1563805042-7684c019e1cb?auto=format&fit=crop&w=400&q=80",
     delay: "0.4s",
   },
   {
     name: "Chaats",
     tag: "VV Puram Special",
-    emoji: "🥘",
-    bg: "from-yellow-100 via-amber-50 to-white",
-    border: "border-amber-200/80",
+    image:
+      "https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=400&q=80",
     delay: "0.8s",
   },
   {
     name: "Paneer",
     tag: "Smoky Tandoori",
-    emoji: "🧆",
-    bg: "from-orange-100 via-amber-50 to-white",
-    border: "border-orange-200/80",
+    image:
+      "https://images.unsplash.com/photo-1631452180519-c014fe946bc7?auto=format&fit=crop&w=400&q=80",
     delay: "1.2s",
   },
   {
     name: "Cakes",
     tag: "Warm Truffle",
-    emoji: "🍰",
-    bg: "from-fuchsia-100 via-pink-50 to-white",
-    border: "border-pink-200/80",
+    image:
+      "https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=400&q=80",
     delay: "1.6s",
   },
   {
     name: "Filter Coffee",
     tag: "Brass Tumbler",
-    emoji: "☕",
-    bg: "from-stone-200 via-amber-50 to-white",
-    border: "border-amber-200/80",
+    image:
+      "https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=400&q=80",
     delay: "2.0s",
   },
   {
     name: "Beverages",
     tag: "Thick Shakes",
-    emoji: "🧋",
-    bg: "from-sky-100 via-cyan-50 to-white",
-    border: "border-sky-200/80",
+    image:
+      "https://images.unsplash.com/photo-1572490122747-3968b75cc699?auto=format&fit=crop&w=400&q=80",
     delay: "2.4s",
   },
   {
     name: "Benne Dosa",
     tag: "Crispy & Golden",
-    emoji: "🥞",
-    bg: "from-lime-100 via-emerald-50 to-white",
-    border: "border-emerald-200/80",
+    image:
+      "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=400&q=80",
     delay: "2.8s",
   },
 ];
@@ -75,19 +66,14 @@ const FOOD_SHOWCASE = [
 export default async function HomePage() {
   const auth = await resolveAuthenticatedUser();
 
-  if (auth) {
-    return <GenieChat profile={auth.profile} />;
-  }
-
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
       <div className="overflow-hidden rounded-3xl border border-orange-100 bg-gradient-to-b from-orange-50/60 via-white to-white p-6 sm:p-12 shadow-sm text-center space-y-7">
-        {/* 3D Animated Horizontal Food Carousel */}
+        {/* 3D Animated Horizontal Real-Food Showcase */}
         <div
           aria-label="Popular cravings"
-          className="relative -mx-6 sm:-mx-12 overflow-hidden py-4"
+          className="relative -mx-6 sm:-mx-12 overflow-hidden py-5"
         >
-          {/* Soft left & right edge fades */}
           <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-16 bg-gradient-to-r from-white to-transparent" />
           <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-gradient-to-l from-white to-transparent" />
 
@@ -95,19 +81,28 @@ export default async function HomePage() {
             {[...FOOD_SHOWCASE, ...FOOD_SHOWCASE].map((item, idx) => (
               <Link
                 key={`${item.name}-${idx}`}
-                href="/restaurants"
+                href={auth ? "/chat" : "/restaurants"}
                 style={{ animationDelay: item.delay }}
-                className={`food-card-3d flex w-36 shrink-0 flex-col items-center rounded-2xl border ${item.border} bg-gradient-to-b ${item.bg} px-4 py-4 text-center`}
+                className="food-card-3d group flex w-40 shrink-0 flex-col overflow-hidden rounded-2xl border border-orange-100 bg-white text-center"
               >
-                <span className="food-emoji-3d text-5xl leading-none select-none">
-                  {item.emoji}
-                </span>
-                <span className="mt-3 text-xs font-extrabold tracking-tight text-zinc-900">
-                  {item.name}
-                </span>
-                <span className="mt-0.5 text-[10px] font-medium text-zinc-500">
-                  {item.tag}
-                </span>
+                <div className="relative h-28 w-full overflow-hidden bg-orange-50">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={item.image}
+                    alt={item.name}
+                    loading="eager"
+                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-110"
+                  />
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-transparent" />
+                </div>
+                <div className="px-3 py-2.5">
+                  <span className="block text-xs font-extrabold tracking-tight text-zinc-900">
+                    {item.name}
+                  </span>
+                  <span className="mt-0.5 block text-[10px] font-medium text-zinc-500">
+                    {item.tag}
+                  </span>
+                </div>
               </Link>
             ))}
           </div>
@@ -131,26 +126,48 @@ export default async function HomePage() {
 
         {/* Primary CTAs */}
         <div className="flex flex-wrap justify-center gap-3 pt-1">
-          <Link
-            href="/signup"
-            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-orange-600 to-rose-600 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:opacity-95 transition-opacity"
-          >
-            Start Ordering
-            <ArrowRight className="h-4 w-4" />
-          </Link>
-          <Link
-            href="/login"
-            className="inline-flex items-center gap-2 rounded-xl border border-zinc-200 bg-white px-6 py-3 text-sm font-semibold text-zinc-800 hover:bg-zinc-50"
-          >
-            Sign in
-          </Link>
-          <Link
-            href="/restaurants"
-            className="inline-flex items-center gap-2 rounded-xl border border-orange-200 bg-orange-50 px-6 py-3 text-sm font-semibold text-orange-700 hover:bg-orange-100"
-          >
-            <Store className="h-4 w-4" />
-            Explore Restaurants
-          </Link>
+          {auth ? (
+            <>
+              <Link
+                href="/chat"
+                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-orange-600 to-rose-600 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:opacity-95 transition-opacity"
+              >
+                <Sparkles className="h-4 w-4" />
+                Open Genie Chat
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link
+                href="/restaurants"
+                className="inline-flex items-center gap-2 rounded-xl border border-orange-200 bg-orange-50 px-6 py-3 text-sm font-semibold text-orange-700 hover:bg-orange-100"
+              >
+                <Store className="h-4 w-4" />
+                Explore Restaurants
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link
+                href="/signup"
+                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-orange-600 to-rose-600 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:opacity-95 transition-opacity"
+              >
+                Start Ordering
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link
+                href="/login"
+                className="inline-flex items-center gap-2 rounded-xl border border-zinc-200 bg-white px-6 py-3 text-sm font-semibold text-zinc-800 hover:bg-zinc-50"
+              >
+                Sign in
+              </Link>
+              <Link
+                href="/restaurants"
+                className="inline-flex items-center gap-2 rounded-xl border border-orange-200 bg-orange-50 px-6 py-3 text-sm font-semibold text-orange-700 hover:bg-orange-100"
+              >
+                <Store className="h-4 w-4" />
+                Explore Restaurants
+              </Link>
+            </>
+          )}
         </div>
 
         {/* Zomato / Blinkit Style Consumer Feature Cards */}

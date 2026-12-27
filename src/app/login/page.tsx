@@ -26,7 +26,7 @@ export default function LoginPage() {
       if (!resp.ok) {
         setError(data.message || "Invalid email or password.");
       } else {
-        router.push("/");
+        router.push("/chat");
         router.refresh();
       }
     } catch {

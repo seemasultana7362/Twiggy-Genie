@@ -15,6 +15,7 @@ import {
   CloudSun,
   Users,
   Tag,
+  RotateCcw,
 } from "lucide-react";
 import type { CartView, OrderRecord, OrderStatus, Profile } from "@/lib/types";
 import { CartPanel } from "./CartPanel";
@@ -128,8 +129,12 @@ export function GenieChat({ profile }: GenieChatProps) {
     }
   }, []);
 
+  const storageKey = `twiggy_genie_chat_${profile.user_id}`;
+  const hydratedRef = useRef(false);
+
   const {
     messages,
+    setMessages,
     input,
     handleInputChange,
     handleSubmit,
@@ -139,6 +144,7 @@ export function GenieChat({ profile }: GenieChatProps) {
     error,
   } = useChat({
     api: "/api/chat",
+    id: profile.user_id,
     onFinish: (msg) => {
       refreshCommerce();
       if (ttsEnabled) {
@@ -146,6 +152,43 @@ export function GenieChat({ profile }: GenieChatProps) {
       }
     },
   });
+
+  // Restore persisted chat history on mount
+  useEffect(() => {
+    if (hydratedRef.current) return;
+    hydratedRef.current = true;
+    try {
+      const saved = window.localStorage.getItem(storageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setMessages(parsed);
+        }
+      }
+    } catch {
+      // ignore malformed storage
+    }
+  }, [storageKey, setMessages]);
+
+  // Persist chat history whenever messages update
+  useEffect(() => {
+    if (!hydratedRef.current) return;
+    try {
+      window.localStorage.setItem(storageKey, JSON.stringify(messages));
+    } catch {
+      // ignore quota errors
+    }
+  }, [messages, storageKey]);
+
+  function handleResetChat() {
+    setMessages([]);
+    setStatusBubbles([]);
+    try {
+      window.localStorage.removeItem(storageKey);
+    } catch {
+      // ignore
+    }
+  }
 
   useEffect(() => {
     refreshCommerce();
@@ -322,6 +365,17 @@ export function GenieChat({ profile }: GenieChatProps) {
               <Users className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Group Order</span>
             </Link>
+            {messages.length > 0 && (
+              <button
+                type="button"
+                onClick={handleResetChat}
+                title="Start a new chat"
+                aria-label="Start a new chat"
+                className="rounded-lg border border-zinc-200 p-1.5 text-xs text-zinc-500 hover:bg-zinc-50"
+              >
+                <RotateCcw className="h-4 w-4" />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setTtsEnabled((v) => !v)}

@@ -61,7 +61,7 @@ export default function SignupPage() {
       if (!resp.ok) {
         setError(data.message || "Could not create account.");
       } else {
-        router.push("/");
+        router.push("/chat");
         router.refresh();
       }
     } catch {

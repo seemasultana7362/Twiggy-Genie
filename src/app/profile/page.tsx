@@ -341,7 +341,7 @@ export default function ProfilePage() {
                   You haven&apos;t placed an order yet.
                 </p>
                 <Link
-                  href="/"
+                  href="/chat"
                   className="inline-flex rounded-lg bg-orange-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-orange-700"
                 >
                   Order with Genie
