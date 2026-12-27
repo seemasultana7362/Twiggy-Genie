@@ -40,10 +40,12 @@ export function GenieChat({ profile }: GenieChatProps) {
   const [mealSlot, setMealSlot] = useState<string>("Meal");
   const [statusBubbles, setStatusBubbles] = useState<StatusBubble[]>([]);
   const [listening, setListening] = useState(false);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
   const [ttsEnabled, setTtsEnabled] = useState(false);
   const [speechSupported, setSpeechSupported] = useState(false);
 
   const endRef = useRef<HTMLDivElement>(null);
+  const recognitionRef = useRef<{ stop: () => void } | null>(null);
 
   const refreshCommerce = useCallback(async () => {
     try {
@@ -138,43 +140,87 @@ export function GenieChat({ profile }: GenieChatProps) {
     []
   );
 
-  function startVoiceInput() {
+  function toggleVoiceInput() {
     if (typeof window === "undefined") return;
+    setVoiceError(null);
+
+    if (listening && recognitionRef.current) {
+      recognitionRef.current.stop();
+      recognitionRef.current = null;
+      setListening(false);
+      return;
+    }
+
     const w = window as unknown as {
       SpeechRecognition?: new () => {
         lang: string;
         interimResults: boolean;
-        onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+        continuous: boolean;
+        onresult: (e: {
+          results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }>;
+        }) => void;
         onend: () => void;
-        onerror: () => void;
+        onerror: (e: { error?: string }) => void;
         start: () => void;
+        stop: () => void;
       };
       webkitSpeechRecognition?: new () => {
         lang: string;
         interimResults: boolean;
-        onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+        continuous: boolean;
+        onresult: (e: {
+          results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }>;
+        }) => void;
         onend: () => void;
-        onerror: () => void;
+        onerror: (e: { error?: string }) => void;
         start: () => void;
+        stop: () => void;
       };
     };
     const Rec = w.SpeechRecognition || w.webkitSpeechRecognition;
-    if (!Rec) return;
+    if (!Rec) {
+      setVoiceError("Voice input is not supported in this browser (try Chrome or Edge).");
+      return;
+    }
 
-    const rec = new Rec();
-    rec.lang = "en-IN";
-    rec.interimResults = false;
-    setListening(true);
+    try {
+      const rec = new Rec();
+      rec.lang = "en-IN";
+      rec.interimResults = true;
+      rec.continuous = false;
+      recognitionRef.current = rec;
+      setListening(true);
 
-    rec.onresult = (event) => {
-      const transcript = event.results[0]?.[0]?.transcript;
-      if (transcript) {
-        setInput(transcript);
-      }
-    };
-    rec.onend = () => setListening(false);
-    rec.onerror = () => setListening(false);
-    rec.start();
+      rec.onresult = (event) => {
+        let combined = "";
+        for (let i = 0; i < event.results.length; i++) {
+          combined += event.results[i]?.[0]?.transcript ?? "";
+        }
+        if (combined.trim()) {
+          setInput(combined.trim());
+        }
+      };
+      rec.onend = () => {
+        setListening(false);
+        recognitionRef.current = null;
+      };
+      rec.onerror = (evt) => {
+        setListening(false);
+        recognitionRef.current = null;
+        const code = evt?.error || "unknown";
+        if (code === "not-allowed" || code === "service-not-allowed") {
+          setVoiceError(
+            "Microphone access blocked. Allow microphone access in browser settings (or use Chrome)."
+          );
+        } else if (code !== "aborted" && code !== "no-speech") {
+          setVoiceError(`Voice input error (${code}). Try Chrome if Safari blocks Web Speech.`);
+        }
+      };
+      rec.start();
+    } catch {
+      setListening(false);
+      setVoiceError("Could not start microphone. Please allow mic permission.");
+    }
   }
 
   return (
@@ -378,6 +424,12 @@ export function GenieChat({ profile }: GenieChatProps) {
           <div ref={endRef} />
         </div>
 
+        {voiceError && (
+          <div className="mx-3.5 mb-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-800">
+            {voiceError}
+          </div>
+        )}
+
         {/* Input bar */}
         <form
           onSubmit={handleSubmit}
@@ -386,8 +438,9 @@ export function GenieChat({ profile }: GenieChatProps) {
           {speechSupported && (
             <button
               type="button"
-              onClick={startVoiceInput}
-              aria-label="Voice input"
+              onClick={toggleVoiceInput}
+              aria-label={listening ? "Stop voice input" : "Start voice input"}
+              title={listening ? "Listening… click to stop" : "Speak your order"}
               className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-colors ${
                 listening
                   ? "border-rose-400 bg-rose-50 text-rose-600 animate-pulse"
