@@ -1,0 +1,445 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useChat } from "ai/react";
+import ReactMarkdown from "react-markdown";
+import {
+  Send,
+  Sparkles,
+  Wrench,
+  ChevronDown,
+  Mic,
+  MicOff,
+  Volume2,
+  VolumeX,
+  ShieldAlert,
+  CheckCircle2,
+  Bell,
+  CloudSun,
+} from "lucide-react";
+import type { CartView, OrderRecord, OrderStatus, Profile } from "@/lib/types";
+import { CartPanel } from "./CartPanel";
+
+interface StatusBubble {
+  id: string;
+  orderId: string;
+  restaurantName: string;
+  status: OrderStatus;
+  timestamp: string;
+}
+
+interface GenieChatProps {
+  profile: Profile;
+}
+
+export function GenieChat({ profile }: GenieChatProps) {
+  const [cart, setCart] = useState<CartView | null>(null);
+  const [orders, setOrders] = useState<OrderRecord[]>([]);
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [weatherNote, setWeatherNote] = useState<string | null>(null);
+  const [mealSlot, setMealSlot] = useState<string>("Meal");
+  const [statusBubbles, setStatusBubbles] = useState<StatusBubble[]>([]);
+  const [listening, setListening] = useState(false);
+  const [ttsEnabled, setTtsEnabled] = useState(false);
+  const [speechSupported, setSpeechSupported] = useState(false);
+
+  const endRef = useRef<HTMLDivElement>(null);
+
+  const refreshCommerce = useCallback(async () => {
+    try {
+      const [cRes, oRes] = await Promise.all([
+        fetch("/api/cart"),
+        fetch("/api/orders"),
+      ]);
+      if (cRes.ok) {
+        const cData = await cRes.json();
+        setCart(cData.cart ?? null);
+      }
+      if (oRes.ok) {
+        const oData = await oRes.json();
+        setOrders(oData.orders ?? []);
+      }
+    } catch {
+      // ignore transient network errors
+    }
+  }, []);
+
+  const {
+    messages,
+    input,
+    handleInputChange,
+    handleSubmit,
+    setInput,
+    append,
+    isLoading,
+    error,
+  } = useChat({
+    api: "/api/chat",
+    onFinish: (msg) => {
+      refreshCommerce();
+      if (ttsEnabled && typeof window !== "undefined" && "speechSynthesis" in window) {
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(
+            msg.content.replace(/[*_`#]/g, "").slice(0, 400)
+          );
+          utter.lang = "en-IN";
+          window.speechSynthesis.speak(utter);
+        } catch {
+          // ignore TTS failure
+        }
+      }
+    },
+  });
+
+  useEffect(() => {
+    refreshCommerce();
+    fetch(`/api/suggestions?city=${encodeURIComponent(profile.city)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d) {
+          setSuggestions(d.suggestions ?? []);
+          setWeatherNote(d.weather_note ?? null);
+          setMealSlot(d.meal_slot ?? "Meal");
+        }
+      })
+      .catch(() => {});
+
+    if (typeof window !== "undefined") {
+      const w = window as unknown as Record<string, unknown>;
+      setSpeechSupported(Boolean(w.SpeechRecognition || w.webkitSpeechRecognition));
+    }
+  }, [profile.city, refreshCommerce]);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, statusBubbles]);
+
+  const handleOrderStatusChange = useCallback(
+    (updated: OrderRecord, prevStatus: OrderStatus) => {
+      if (updated.status === prevStatus) return;
+      setStatusBubbles((prev) => [
+        ...prev,
+        {
+          id: `${updated.id}-${updated.status}-${Date.now()}`,
+          orderId: updated.id,
+          restaurantName: updated.restaurant_name,
+          status: updated.status,
+          timestamp: new Date().toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+        },
+      ]);
+      setOrders((prev) =>
+        prev.map((o) => (o.id === updated.id ? updated : o))
+      );
+    },
+    []
+  );
+
+  function startVoiceInput() {
+    if (typeof window === "undefined") return;
+    const w = window as unknown as {
+      SpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+        onend: () => void;
+        onerror: () => void;
+        start: () => void;
+      };
+      webkitSpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+        onend: () => void;
+        onerror: () => void;
+        start: () => void;
+      };
+    };
+    const Rec = w.SpeechRecognition || w.webkitSpeechRecognition;
+    if (!Rec) return;
+
+    const rec = new Rec();
+    rec.lang = "en-IN";
+    rec.interimResults = false;
+    setListening(true);
+
+    rec.onresult = (event) => {
+      const transcript = event.results[0]?.[0]?.transcript;
+      if (transcript) {
+        setInput(transcript);
+      }
+    };
+    rec.onend = () => setListening(false);
+    rec.onerror = () => setListening(false);
+    rec.start();
+  }
+
+  return (
+    <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 py-6 sm:px-6 lg:grid-cols-12">
+      {/* Left: Genie Streaming Chat */}
+      <section className="flex flex-col rounded-2xl border border-zinc-200 bg-white shadow-sm lg:col-span-8 h-[calc(100vh-7.5rem)] min-h-[560px]">
+        {/* Chat header */}
+        <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-3.5">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-rose-600 text-white shadow-sm">
+              <Sparkles className="h-4 w-4" />
+            </div>
+            <div>
+              <h1 className="text-sm font-bold text-zinc-900">
+                Twiggy Genie Assistant
+              </h1>
+              <p className="text-xs text-zinc-500">
+                {mealSlot} in {profile.city} •{" "}
+                <span className="capitalize font-medium text-emerald-700">
+                  {profile.diet_type}
+                </span>
+                {profile.default_budget ? ` • Budget ₹${profile.default_budget}` : ""}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {weatherNote && (
+              <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-sky-50 px-2.5 py-1 text-[11px] font-medium text-sky-700">
+                <CloudSun className="h-3.5 w-3.5" />
+                {weatherNote}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => setTtsEnabled((v) => !v)}
+              title={ttsEnabled ? "Mute Genie voice" : "Read Genie replies aloud"}
+              aria-label={ttsEnabled ? "Mute voice replies" : "Enable voice replies"}
+              className={`rounded-lg border p-1.5 text-xs ${
+                ttsEnabled
+                  ? "border-orange-300 bg-orange-50 text-orange-700"
+                  : "border-zinc-200 text-zinc-500 hover:bg-zinc-50"
+              }`}
+            >
+              {ttsEnabled ? (
+                <Volume2 className="h-4 w-4" />
+              ) : (
+                <VolumeX className="h-4 w-4" />
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* Messages stream */}
+        <div
+          aria-live="polite"
+          className="flex-1 overflow-y-auto px-5 py-4 space-y-4"
+        >
+          {messages.length === 0 && (
+            <div className="mx-auto max-w-xl py-8 text-center space-y-4">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-100 text-orange-600">
+                <Sparkles className="h-6 w-6" />
+              </div>
+              <div>
+                <h2 className="text-lg font-bold text-zinc-900">
+                  What are you craving today?
+                </h2>
+                <p className="mt-1 text-xs text-zinc-500">
+                  Ask in English or Hinglish. Genie enforces your{" "}
+                  <strong className="text-zinc-700">{profile.diet_type}</strong> diet
+                  {profile.allergens.length > 0
+                    ? `, blocks ${profile.allergens.join(", ")}`
+                    : ""}
+                  , and always confirms before placing any order.
+                </p>
+              </div>
+
+              {suggestions.length > 0 && (
+                <div className="flex flex-wrap justify-center gap-2 pt-2">
+                  {suggestions.map((chip) => (
+                    <button
+                      key={chip}
+                      type="button"
+                      onClick={() => append({ role: "user", content: chip })}
+                      className="rounded-full border border-orange-200 bg-orange-50/70 px-3.5 py-1.5 text-xs font-medium text-orange-800 hover:bg-orange-100 transition-colors"
+                    >
+                      {chip}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {messages.map((m) => (
+            <div
+              key={m.id}
+              className={`flex flex-col ${
+                m.role === "user" ? "items-end" : "items-start"
+              }`}
+            >
+              {/* Collapsible Tool-Call Trace */}
+              {m.role === "assistant" &&
+                m.toolInvocations &&
+                m.toolInvocations.length > 0 && (
+                  <details className="mb-2 w-full max-w-[90%] rounded-xl border border-zinc-200 bg-zinc-50/90 text-xs">
+                    <summary className="flex cursor-pointer items-center justify-between px-3 py-2 font-medium text-zinc-700 select-none">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Wrench className="h-3.5 w-3.5 text-orange-600" />
+                        Tool-Call Trace ({m.toolInvocations.length}{" "}
+                        {m.toolInvocations.length === 1 ? "call" : "calls"})
+                      </span>
+                      <ChevronDown className="h-3.5 w-3.5 text-zinc-400" />
+                    </summary>
+                    <div className="divide-y divide-zinc-200 border-t border-zinc-200 px-3 py-2 space-y-2">
+                      {m.toolInvocations.map((inv) => {
+                        const resultObj =
+                          "result" in inv && inv.result && typeof inv.result === "object"
+                            ? (inv.result as Record<string, unknown>)
+                            : null;
+                        const isBlocked = Boolean(
+                          resultObj && resultObj.ok === false && resultObj.error
+                        );
+                        return (
+                          <div key={inv.toolCallId} className="pt-2 first:pt-0">
+                            <div className="flex items-center justify-between gap-2">
+                              <code className="font-semibold text-orange-700">
+                                {inv.toolName}
+                              </code>
+                              {isBlocked ? (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-semibold text-rose-700">
+                                  <ShieldAlert className="h-3 w-3" />
+                                  {String(resultObj?.error)}
+                                </span>
+                              ) : "result" in inv ? (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                                  <CheckCircle2 className="h-3 w-3" />
+                                  OK
+                                </span>
+                              ) : (
+                                <span className="text-[10px] text-zinc-400">
+                                  running…
+                                </span>
+                              )}
+                            </div>
+                            <pre className="mt-1 overflow-x-auto rounded bg-white p-2 text-[10px] text-zinc-600 border border-zinc-100">
+                              args: {JSON.stringify(inv.args)}
+                            </pre>
+                            {"result" in inv && (
+                              <pre className="mt-1 max-h-36 overflow-auto rounded bg-white p-2 text-[10px] text-zinc-600 border border-zinc-100">
+                                {JSON.stringify(inv.result, null, 2).slice(0, 1200)}
+                              </pre>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </details>
+                )}
+
+              {m.content && (
+                <div
+                  className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
+                    m.role === "user"
+                      ? "bg-orange-600 text-white"
+                      : "border border-zinc-200 bg-zinc-50 text-zinc-900 prose prose-sm prose-zinc max-w-none"
+                  }`}
+                >
+                  {m.role === "user" ? (
+                    <p className="whitespace-pre-wrap">{m.content}</p>
+                  ) : (
+                    <ReactMarkdown>{m.content}</ReactMarkdown>
+                  )}
+                </div>
+              )}
+            </div>
+          ))}
+
+          {/* Real-time SSE Order Status Bubbles pushed into chat */}
+          {statusBubbles.map((b) => (
+            <div key={b.id} className="flex justify-center">
+              <div className="inline-flex items-center gap-2 rounded-full border border-orange-200 bg-orange-50 px-3.5 py-1.5 text-xs font-medium text-orange-900 shadow-xs">
+                <Bell className="h-3.5 w-3.5 text-orange-600" />
+                <span>
+                  <strong>{b.restaurantName}</strong> order is now{" "}
+                  <strong className="uppercase">
+                    {b.status.replace(/_/g, " ")}
+                  </strong>
+                </span>
+                <span className="text-[10px] text-orange-600">{b.timestamp}</span>
+              </div>
+            </div>
+          ))}
+
+          {error && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">
+              <strong>Chat Error:</strong> {error.message}
+            </div>
+          )}
+
+          <div ref={endRef} />
+        </div>
+
+        {/* Input bar */}
+        <form
+          onSubmit={handleSubmit}
+          className="flex items-center gap-2 border-t border-zinc-100 p-3.5"
+        >
+          {speechSupported && (
+            <button
+              type="button"
+              onClick={startVoiceInput}
+              aria-label="Voice input"
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-colors ${
+                listening
+                  ? "border-rose-400 bg-rose-50 text-rose-600 animate-pulse"
+                  : "border-zinc-200 text-zinc-600 hover:bg-zinc-100"
+              }`}
+            >
+              {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+            </button>
+          )}
+          <input
+            type="text"
+            value={input}
+            onChange={handleInputChange}
+            placeholder="Ask Genie… e.g. 'Jain dal tadka under ₹400' or 'spicy biryani'"
+            className="flex-1 rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-orange-500 focus:bg-white focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={isLoading || !input.trim()}
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-orange-600 px-4 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-50"
+          >
+            <Send className="h-4 w-4" />
+            <span className="hidden sm:inline">{isLoading ? "Thinking..." : "Send"}</span>
+          </button>
+        </form>
+      </section>
+
+      {/* Right: Live Cart + Order Tracker */}
+      <div className="lg:col-span-4">
+        <CartPanel
+          cart={cart}
+          orders={orders}
+          onRefresh={refreshCommerce}
+          onOrderPlaced={(newOrder) => {
+            setOrders((prev) => [newOrder, ...prev]);
+            setStatusBubbles((prev) => [
+              ...prev,
+              {
+                id: `${newOrder.id}-PLACED-${Date.now()}`,
+                orderId: newOrder.id,
+                restaurantName: newOrder.restaurant_name,
+                status: "PLACED",
+                timestamp: new Date().toLocaleTimeString([], {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                }),
+              },
+            ]);
+          }}
+          onOrderStatusChange={handleOrderStatusChange}
+        />
+      </div>
+    </div>
+  );
+}

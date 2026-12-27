@@ -1,0 +1,44 @@
+import { NextRequest } from "next/server";
+import { streamText, convertToCoreMessages } from "ai";
+import { resolveAuthenticatedUser } from "@/lib/auth";
+import {
+  buildGenieSystemPrompt,
+  createGenieTools,
+  getLlmModel,
+} from "@/lib/agent";
+import { handleApiError, unauthorizedResponse } from "@/lib/api-utils";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+export async function POST(req: NextRequest) {
+  try {
+    const auth = await resolveAuthenticatedUser(req);
+    if (!auth) return unauthorizedResponse();
+
+    const body = await req.json();
+    const messages = Array.isArray(body?.messages) ? body.messages : [];
+
+    const model = getLlmModel();
+    const result = streamText({
+      model,
+      system: buildGenieSystemPrompt(auth.profile),
+      messages: convertToCoreMessages(messages),
+      tools: createGenieTools(auth.userId, auth.profile),
+      maxSteps: 8,
+      maxTokens: 1024,
+      temperature: 0.2,
+      onError: ({ error }) => {
+        console.error("[Chat Stream Error]", error);
+      },
+    });
+
+    return result.toDataStreamResponse({
+      getErrorMessage: (err) =>
+        err instanceof Error ? err.message : String(err),
+    });
+  } catch (err) {
+    return handleApiError(err);
+  }
+}
