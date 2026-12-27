@@ -151,6 +151,39 @@ Results are saved to `evals/latest-results.json`.
 
 ---
 
+## Test Logins & Instant Demo Access
+
+- **Live Web App (Incognito-ready):** https://twiggygenie-beta-green.vercel.app
+- **Instant Web Sign-Up:** Visit `/signup` — accounts are auto-confirmed immediately (no email verification wait), allowing judges to test custom city, diet (`veg`, `jain`, `eggetarian`, `nonveg`), allergen, and budget profiles in seconds.
+- **Automated Grader / MCP Test User:** Mint an isolated Bearer token anytime via `POST /api/eval/token` (see below), or sign in and visit `/developers` to mint a personal MCP token for Claude Desktop / Cursor / MCP Inspector.
+
+---
+
+## Feature Status
+
+| Requirement | Status | Implementation |
+|---|---|---|
+| **M1 — Auth & Profile** | Complete | Supabase Auth (`/signup`, `/login`), consumer profile (`/profile`), per-user RLS isolation |
+| **M2 — Commerce API & Simulator** | Complete | 6 cities, 132 restaurants (120 official + 12 Bengaluru Legends), 3,048 dishes, Haversine ETA, IST overnight hours, lazy order lifecycle simulator |
+| **M3 — Remote MCP Server (`/mcp`)** | Complete | Stateless Streamable HTTP, per-user SHA-256 Bearer auth (`401` if unauthenticated), exact 8 Zod-typed tools |
+| **M4 — Genie Agent** | Complete | Streaming multi-turn ordering, clarifying questions on ambiguity, mandatory two-step `preview_order` → `place_order` |
+| **M5 — Deterministic Code Guardrails** | Complete | Allergens (+ keyword scan), Diet, Closed hours (IST), Budget, ₹2,000 gate, Single-restaurant cart, `<untrusted_catalog_data>` injection defense |
+| **M6 — Eval Harness (25+ intents)** | Complete | `scripts/eval.ts` — **25/25 (100%)**, **0** constraint violations, avg 6.6 tool calls, 13.8s latency, \$0.195 total |
+| **G1 — Streaming + Tool-Call Trace** | Complete | Collapsible `<details>` tool trace with guardrail badges in `GenieChat.tsx` |
+| **G2 — Past-Order Preference Memory** | Complete | Automatic injection of past orders ("your usual from …?") + `learned_preferences` |
+| **G3 — Live SSE Order Tracking in Chat** | Complete | `/api/orders/[id]/stream` pushes real-time stage transitions into chat bubbles & visual stepper |
+| **Bonus — Group Orders, Weather/Time Suggestions, Offers, Voice** | Complete | `/group/[shareCode]`, Open-Meteo live weather chips, past-order loyalty offers (`/api/offers`), Indian English/Hindi female voice |
+
+---
+
+## AI Usage Log
+
+- **Coding Assistant:** Built iteratively using **Antigravity (Google DeepMind)** for Next.js 15 App Router scaffolding, Supabase SQL schema & RLS policies, deterministic guardrail unit tests (`tests/guardrails.test.ts`), `@modelcontextprotocol/sdk` Streamable HTTP integration, Vercel AI SDK streaming chat UI, and the 25-intent evaluation harness.
+- **Runtime LLM:** Genie chat runs on `deepseek/deepseek-v4.1-flash-1214` via OpenRouter (with Google Gemini fallback configured in `src/lib/agent.ts`), bounded by `maxSteps: 8` and `maxTokens: 1024`.
+- **Verification:** All AI-generated code was verified end-to-end via Vitest (`21/21`), `next build`, `./verify-mcp.sh` against both localhost and Vercel production, and the live 25-intent eval suite (`evals/latest-results.json`).
+
+---
+
 ## Screenshots
 
-*(Add deployed screenshots of Genie Chat + Tool Trace, Live Cart + Order Tracker, and MCP Inspector here after deployment.)*
+*(Live deployed app: https://twiggygenie-beta-green.vercel.app)*
