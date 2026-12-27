@@ -40,7 +40,7 @@ export function Navbar() {
   const navLinks = [
     { href: "/", label: "Genie Chat", icon: Sparkles },
     { href: "/restaurants", label: "Restaurants", icon: Store },
-    { href: "/profile", label: "Profile & MCP", icon: User },
+    { href: "/profile", label: "Profile", icon: User },
   ];
 
   return (
