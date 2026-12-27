@@ -2,10 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { createSupabaseServerClient } from "@/lib/supabase";
 import { getOrCreateProfile } from "@/lib/auth";
+import { phoneToAuthEmail } from "@/lib/otp";
 import { handleApiError } from "@/lib/api-utils";
 
 const loginSchema = z.object({
-  email: z.string().email(),
+  identifier: z.string().min(4).optional(),
+  email: z.string().optional(),
+  phone: z.string().optional(),
   password: z.string().min(1),
 });
 
@@ -20,15 +23,26 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const raw = (parsed.data.identifier || parsed.data.email || parsed.data.phone || "").trim();
+    if (!raw) {
+      return NextResponse.json(
+        { error: "INVALID_REQUEST", message: "Enter your email or phone number." },
+        { status: 400 }
+      );
+    }
+
+    const isEmail = raw.includes("@");
+    const authEmail = isEmail ? raw.toLowerCase() : phoneToAuthEmail(raw);
+
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.auth.signInWithPassword({
-      email: parsed.data.email,
+      email: authEmail,
       password: parsed.data.password,
     });
 
     if (error || !data.user) {
       return NextResponse.json(
-        { error: "LOGIN_FAILED", message: error?.message ?? "Invalid credentials" },
+        { error: "LOGIN_FAILED", message: "Invalid email/phone or password." },
         { status: 401 }
       );
     }

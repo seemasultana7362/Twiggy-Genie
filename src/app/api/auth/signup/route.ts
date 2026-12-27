@@ -3,10 +3,14 @@ import { z } from "zod";
 import { createSupabaseServerClient, getSupabaseAdmin } from "@/lib/supabase";
 import { getCityCenter } from "@/lib/eta";
 import { normalizeAllergens } from "@/lib/guardrails";
+import { normalizePhone, phoneToAuthEmail, verifyProofToken } from "@/lib/otp";
 import { handleApiError } from "@/lib/api-utils";
 
 const signupSchema = z.object({
-  email: z.string().email(),
+  contact_type: z.enum(["email", "phone"]).optional().default("email"),
+  email: z.string().email().optional(),
+  phone: z.string().min(10).optional(),
+  verification_token: z.string().optional(),
   password: z.string().min(6),
   full_name: z.string().optional().default(""),
   city: z.string().optional().default("Bengaluru"),
@@ -32,19 +36,54 @@ export async function POST(req: NextRequest) {
     }
 
     const data = parsed.data;
+    const isPhone = data.contact_type === "phone" || (!data.email && Boolean(data.phone));
+    const contactValue = isPhone ? data.phone : data.email;
+
+    if (!contactValue) {
+      return NextResponse.json(
+        { error: "INVALID_REQUEST", message: "Email or phone number is required." },
+        { status: 400 }
+      );
+    }
+
+    if (
+      data.verification_token &&
+      !verifyProofToken(
+        data.verification_token,
+        isPhone ? "phone" : "email",
+        contactValue
+      )
+    ) {
+      return NextResponse.json(
+        { error: "OTP_REQUIRED", message: "Please verify your OTP before signing up." },
+        { status: 400 }
+      );
+    }
+
+    const authEmail = isPhone
+      ? phoneToAuthEmail(contactValue)
+      : contactValue.trim().toLowerCase();
+    const normalizedPhone = isPhone ? normalizePhone(contactValue) : undefined;
+
     const admin = getSupabaseAdmin();
 
-    // Create confirmed user via admin so users can immediately log in during demos
     const { data: created, error: createErr } = await admin.auth.admin.createUser({
-      email: data.email,
+      email: authEmail,
       password: data.password,
       email_confirm: true,
-      user_metadata: { full_name: data.full_name },
+      user_metadata: {
+        full_name: data.full_name,
+        phone: normalizedPhone,
+        auth_method: isPhone ? "phone" : "email",
+      },
     });
 
     if (createErr || !created.user) {
       return NextResponse.json(
-        { error: "SIGNUP_FAILED", message: createErr?.message ?? "Signup failed" },
+        {
+          error: "SIGNUP_FAILED",
+          message: createErr?.message ?? "Account already exists or signup failed.",
+        },
         { status: 400 }
       );
     }
@@ -67,15 +106,18 @@ export async function POST(req: NextRequest) {
       { onConflict: "user_id" }
     );
 
-    // Sign in immediately to set session cookies
     const supabase = await createSupabaseServerClient();
     await supabase.auth.signInWithPassword({
-      email: data.email,
+      email: authEmail,
       password: data.password,
     });
 
     return NextResponse.json(
-      { user_id: created.user.id, email: created.user.email },
+      {
+        user_id: created.user.id,
+        email: isPhone ? undefined : authEmail,
+        phone: normalizedPhone,
+      },
       { status: 201 }
     );
   } catch (err) {

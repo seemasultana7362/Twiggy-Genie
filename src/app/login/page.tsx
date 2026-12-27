@@ -7,7 +7,7 @@ import { LogIn } from "lucide-react";
 
 export default function LoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -20,11 +20,11 @@ export default function LoginPage() {
       const resp = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ identifier, password }),
       });
       const data = await resp.json();
       if (!resp.ok) {
-        setError(data.message || "Invalid email or password.");
+        setError(data.message || "Invalid email/phone or password.");
       } else {
         router.push("/chat");
         router.refresh();
@@ -41,22 +41,23 @@ export default function LoginPage() {
       <div className="rounded-2xl border border-zinc-200 bg-white p-7 shadow-sm">
         <h1 className="text-xl font-bold text-zinc-900">Sign in to Twiggy Genie</h1>
         <p className="mt-1 text-xs text-zinc-500">
-          Access your personalized AI ordering assistant, live cart, and MCP tokens.
+          Use your registered Email or 10-digit Mobile Number.
         </p>
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <div>
-            <label htmlFor="email" className="block text-xs font-medium text-zinc-700">
-              Email
+            <label htmlFor="identifier" className="block text-xs font-medium text-zinc-700">
+              Email or Mobile Number
             </label>
             <input
-              id="email"
-              name="email"
-              type="email"
+              id="identifier"
+              name="identifier"
+              type="text"
               required
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="username"
+              placeholder="you@example.com or 9876543210"
+              value={identifier}
+              onChange={(e) => setIdentifier(e.target.value)}
               className="mt-1 w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm focus:border-orange-500 focus:outline-none"
             />
           </div>
@@ -86,7 +87,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-50"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-orange-600 to-rose-600 px-4 py-2.5 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-50"
           >
             <LogIn className="h-4 w-4" />
             {loading ? "Signing in..." : "Sign in"}
