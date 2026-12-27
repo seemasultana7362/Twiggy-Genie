@@ -11,6 +11,8 @@ import {
   ShieldAlert,
   CheckCircle2,
   X,
+  Tag,
+  Sparkles,
 } from "lucide-react";
 import { SUPPORTED_CITIES } from "@/lib/types";
 
@@ -52,7 +54,19 @@ export default function RestaurantsPage() {
   const [selectedRest, setSelectedRest] = useState<RestaurantCard | null>(null);
   const [menuItems, setMenuItems] = useState<MenuItemCard[]>([]);
   const [menuLoading, setMenuLoading] = useState(false);
+  const [offers, setOffers] = useState<
+    Array<{ id: string; code: string; badge: string; title: string; subtitle: string }>
+  >([]);
   const [toast, setToast] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+
+  useEffect(() => {
+    fetch("/api/offers")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.offers) setOffers(d.offers);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     setLoading(true);
@@ -169,6 +183,29 @@ export default function RestaurantsPage() {
         </div>
       </div>
 
+      {offers.length > 0 && (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {offers.map((o) => (
+            <div
+              key={o.id}
+              className="rounded-2xl border border-orange-200 bg-gradient-to-r from-orange-50 to-amber-50 px-4 py-3"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-orange-700">
+                  <Tag className="h-3 w-3" />
+                  {o.badge}
+                </span>
+                <span className="rounded bg-white px-2 py-0.5 font-mono text-[10px] font-bold text-orange-700 border border-orange-200">
+                  {o.code}
+                </span>
+              </div>
+              <p className="mt-1 text-xs font-bold text-zinc-900">{o.title}</p>
+              <p className="mt-0.5 text-[11px] text-zinc-600">{o.subtitle}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
       {toast && (
         <div
           role="status"
@@ -213,6 +250,12 @@ export default function RestaurantsPage() {
                 <div>
                   <div className="flex items-start justify-between gap-2">
                     <div>
+                      {r.id.startsWith("BLR") && (
+                        <span className="mb-1 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                          <Sparkles className="h-2.5 w-2.5" />
+                          Bengaluru Legend
+                        </span>
+                      )}
                       <h2 className="text-sm font-bold text-zinc-900">{r.name}</h2>
                       <p className="text-xs text-zinc-500">
                         {r.cuisines.join(", ")} • {"₹".repeat(r.price_band)}

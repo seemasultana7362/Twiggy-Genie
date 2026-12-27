@@ -2,6 +2,10 @@ import fs from "fs";
 import path from "path";
 import dotenv from "dotenv";
 import { createClient } from "@supabase/supabase-js";
+import {
+  BENGALURU_LEGEND_DISHES,
+  BENGALURU_LEGEND_RESTAURANTS,
+} from "./bengaluru-legends";
 
 dotenv.config({ path: path.resolve(process.cwd(), ".env.local") });
 dotenv.config({ path: path.resolve(process.cwd(), ".env") });
@@ -176,20 +180,27 @@ async function main() {
     };
   });
 
-  console.log(`Seeding ${restaurantRows.length} restaurants...`);
+  const allRestaurants = [...restaurantRows, ...BENGALURU_LEGEND_RESTAURANTS];
+  const allMenuItems = [...menuItemRows, ...BENGALURU_LEGEND_DISHES];
+
+  console.log(
+    `Seeding ${allRestaurants.length} restaurants (${restaurantRows.length} dataset + ${BENGALURU_LEGEND_RESTAURANTS.length} Bengaluru Legends)...`
+  );
   const { error: restError } = await supabase
     .from("restaurants")
-    .upsert(restaurantRows, { onConflict: "id" });
+    .upsert(allRestaurants, { onConflict: "id" });
 
   if (restError) {
     console.error("Failed to seed restaurants:", restError.message);
     process.exit(1);
   }
 
-  console.log(`Seeding ${menuItemRows.length} menu items in batches...`);
+  console.log(
+    `Seeding ${allMenuItems.length} menu items in batches...`
+  );
   const batchSize = 500;
-  for (let i = 0; i < menuItemRows.length; i += batchSize) {
-    const batch = menuItemRows.slice(i, i + batchSize);
+  for (let i = 0; i < allMenuItems.length; i += batchSize) {
+    const batch = allMenuItems.slice(i, i + batchSize);
     const { error: dishError } = await supabase
       .from("menu_items")
       .upsert(batch, { onConflict: "id" });

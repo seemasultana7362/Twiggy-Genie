@@ -18,6 +18,7 @@ import {
   Bell,
   CloudSun,
   Users,
+  Tag,
 } from "lucide-react";
 import type { CartView, OrderRecord, OrderStatus, Profile } from "@/lib/types";
 import { CartPanel } from "./CartPanel";
@@ -38,6 +39,16 @@ export function GenieChat({ profile }: GenieChatProps) {
   const [cart, setCart] = useState<CartView | null>(null);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [offers, setOffers] = useState<
+    Array<{
+      id: string;
+      code: string;
+      badge: string;
+      title: string;
+      subtitle: string;
+      prompt: string;
+    }>
+  >([]);
   const [weatherNote, setWeatherNote] = useState<string | null>(null);
   const [mealSlot, setMealSlot] = useState<string>("Meal");
   const [statusBubbles, setStatusBubbles] = useState<StatusBubble[]>([]);
@@ -150,6 +161,13 @@ export function GenieChat({ profile }: GenieChatProps) {
           setWeatherNote(d.weather_note ?? null);
           setMealSlot(d.meal_slot ?? "Meal");
         }
+      })
+      .catch(() => {});
+
+    fetch("/api/offers")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.offers) setOffers(d.offers);
       })
       .catch(() => {});
 
@@ -355,6 +373,35 @@ export function GenieChat({ profile }: GenieChatProps) {
                   , and always confirms before placing any order.
                 </p>
               </div>
+
+              {offers.length > 0 && (
+                <div className="grid grid-cols-1 gap-2.5 pt-2 text-left sm:grid-cols-3">
+                  {offers.map((offer) => (
+                    <button
+                      key={offer.id}
+                      type="button"
+                      onClick={() => append({ role: "user", content: offer.prompt })}
+                      className="group rounded-xl border border-orange-200/80 bg-gradient-to-br from-orange-50 to-amber-50/70 p-3 transition-all hover:border-orange-400 hover:shadow-xs"
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-orange-700">
+                          <Tag className="h-3 w-3" />
+                          {offer.badge}
+                        </span>
+                        <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] font-bold text-orange-700 border border-orange-200">
+                          {offer.code}
+                        </span>
+                      </div>
+                      <p className="mt-1.5 text-xs font-bold text-zinc-900 group-hover:text-orange-700">
+                        {offer.title}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-zinc-600 line-clamp-2">
+                        {offer.subtitle}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {suggestions.length > 0 && (
                 <div className="flex flex-wrap justify-center gap-2 pt-2">
