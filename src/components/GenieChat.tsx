@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useChat } from "ai/react";
 import ReactMarkdown from "react-markdown";
 import {
@@ -16,6 +17,7 @@ import {
   CheckCircle2,
   Bell,
   CloudSun,
+  Users,
 } from "lucide-react";
 import type { CartView, OrderRecord, OrderStatus, Profile } from "@/lib/types";
 import { CartPanel } from "./CartPanel";
@@ -40,12 +42,65 @@ export function GenieChat({ profile }: GenieChatProps) {
   const [mealSlot, setMealSlot] = useState<string>("Meal");
   const [statusBubbles, setStatusBubbles] = useState<StatusBubble[]>([]);
   const [listening, setListening] = useState(false);
+  const [voiceLang, setVoiceLang] = useState<"en-IN" | "hi-IN">("en-IN");
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [ttsEnabled, setTtsEnabled] = useState(false);
   const [speechSupported, setSpeechSupported] = useState(false);
 
   const endRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<{ stop: () => void } | null>(null);
+
+  const speakIndianFemale = useCallback(
+    (rawText: string) => {
+      if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const cleaned = rawText
+          .replace(/[*_`#>~]/g, " ")
+          .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+          .replace(/\s+/g, " ")
+          .trim()
+          .slice(0, 450);
+        if (!cleaned) return;
+
+        const hasHindiScript = /[\u0900-\u097F]/.test(cleaned);
+        const targetLang = hasHindiScript || voiceLang === "hi-IN" ? "hi-IN" : "en-IN";
+        const voices = window.speechSynthesis.getVoices();
+
+        // Prefer natural Indian female human voices (avoid male voices like Rishi/Prabhat/Madhur)
+        const maleBlocklist = /rishi|prabhat|madhur|daniel|alex|fred|jorge/i;
+        const preferredFemaleNames =
+          targetLang === "hi-IN"
+            ? [/lekha/i, /swara/i, /google.*हिन्दी/i, /google.*hindi/i, /kalpana/i, /heera/i, /neerja/i, /veena/i]
+            : [/lekha/i, /veena/i, /neerja/i, /heera/i, /kavya/i, /aditi/i, /google.*english.*india/i, /samantha/i];
+
+        const chosen =
+          preferredFemaleNames
+            .map((re) => voices.find((v) => re.test(v.name) && !maleBlocklist.test(v.name)))
+            .find(Boolean) ||
+          voices.find(
+            (v) =>
+              v.lang.toLowerCase().startsWith(targetLang.toLowerCase()) &&
+              !maleBlocklist.test(v.name)
+          ) ||
+          voices.find(
+            (v) =>
+              v.lang.toLowerCase().includes("in") && !maleBlocklist.test(v.name)
+          ) ||
+          voices.find((v) => /female|woman|samantha|karen|moira|tessa/i.test(v.name));
+
+        const utter = new SpeechSynthesisUtterance(cleaned);
+        utter.lang = chosen?.lang || targetLang;
+        if (chosen) utter.voice = chosen;
+        utter.rate = 0.98;
+        utter.pitch = 1.06;
+        window.speechSynthesis.speak(utter);
+      } catch {
+        // ignore TTS failure
+      }
+    },
+    [voiceLang]
+  );
 
   const refreshCommerce = useCallback(async () => {
     try {
@@ -79,17 +134,8 @@ export function GenieChat({ profile }: GenieChatProps) {
     api: "/api/chat",
     onFinish: (msg) => {
       refreshCommerce();
-      if (ttsEnabled && typeof window !== "undefined" && "speechSynthesis" in window) {
-        try {
-          window.speechSynthesis.cancel();
-          const utter = new SpeechSynthesisUtterance(
-            msg.content.replace(/[*_`#]/g, "").slice(0, 400)
-          );
-          utter.lang = "en-IN";
-          window.speechSynthesis.speak(utter);
-        } catch {
-          // ignore TTS failure
-        }
+      if (ttsEnabled) {
+        speakIndianFemale(msg.content);
       }
     },
   });
@@ -185,7 +231,7 @@ export function GenieChat({ profile }: GenieChatProps) {
 
     try {
       const rec = new Rec();
-      rec.lang = "en-IN";
+      rec.lang = voiceLang;
       rec.interimResults = true;
       rec.continuous = false;
       recognitionRef.current = rec;
@@ -249,15 +295,27 @@ export function GenieChat({ profile }: GenieChatProps) {
 
           <div className="flex items-center gap-2">
             {weatherNote && (
-              <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-sky-50 px-2.5 py-1 text-[11px] font-medium text-sky-700">
+              <span className="hidden md:inline-flex items-center gap-1 rounded-full bg-sky-50 px-2.5 py-1 text-[11px] font-medium text-sky-700">
                 <CloudSun className="h-3.5 w-3.5" />
                 {weatherNote}
               </span>
             )}
+            <Link
+              href="/restaurants"
+              title="Start a shared Group Order link for friends"
+              className="inline-flex items-center gap-1 rounded-lg border border-orange-200 bg-orange-50 px-2.5 py-1.5 text-xs font-semibold text-orange-700 hover:bg-orange-100"
+            >
+              <Users className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Group Order</span>
+            </Link>
             <button
               type="button"
               onClick={() => setTtsEnabled((v) => !v)}
-              title={ttsEnabled ? "Mute Genie voice" : "Read Genie replies aloud"}
+              title={
+                ttsEnabled
+                  ? "Mute Genie female Indian voice"
+                  : "Speak Genie replies in Indian English / Hinglish female voice"
+              }
               aria-label={ttsEnabled ? "Mute voice replies" : "Enable voice replies"}
               className={`rounded-lg border p-1.5 text-xs ${
                 ttsEnabled
@@ -436,19 +494,35 @@ export function GenieChat({ profile }: GenieChatProps) {
           className="flex items-center gap-2 border-t border-zinc-100 p-3.5"
         >
           {speechSupported && (
-            <button
-              type="button"
-              onClick={toggleVoiceInput}
-              aria-label={listening ? "Stop voice input" : "Start voice input"}
-              title={listening ? "Listening… click to stop" : "Speak your order"}
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-colors ${
-                listening
-                  ? "border-rose-400 bg-rose-50 text-rose-600 animate-pulse"
-                  : "border-zinc-200 text-zinc-600 hover:bg-zinc-100"
-              }`}
-            >
-              {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-            </button>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={() =>
+                  setVoiceLang((l) => (l === "en-IN" ? "hi-IN" : "en-IN"))
+                }
+                title="Switch speech language between Indian English and Hindi/Hinglish"
+                className="h-10 rounded-xl border border-zinc-200 bg-zinc-50 px-2 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-100"
+              >
+                {voiceLang === "en-IN" ? "EN-IN" : "हिन्दी"}
+              </button>
+              <button
+                type="button"
+                onClick={toggleVoiceInput}
+                aria-label={listening ? "Stop voice input" : "Start voice input"}
+                title={
+                  listening
+                    ? "Listening… click to stop"
+                    : `Speak in ${voiceLang === "en-IN" ? "Indian English / Hinglish" : "Hindi / Hinglish"}`
+                }
+                className={`flex h-10 w-10 items-center justify-center rounded-xl border transition-colors ${
+                  listening
+                    ? "border-rose-400 bg-rose-50 text-rose-600 animate-pulse"
+                    : "border-zinc-200 text-zinc-600 hover:bg-zinc-100"
+                }`}
+              >
+                {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+              </button>
+            </div>
           )}
           <input
             type="text"

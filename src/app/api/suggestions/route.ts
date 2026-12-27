@@ -1,10 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveAuthenticatedUser } from "@/lib/auth";
 import { getMinutesInIST } from "@/lib/guardrails";
+import { getCityCenter } from "@/lib/eta";
+
+function describeWmoCode(code: number): { label: string; isRain: boolean } {
+  if (code >= 51 && code <= 99) return { label: "Rainy", isRain: true };
+  if (code >= 45 && code <= 48) return { label: "Misty", isRain: false };
+  if (code >= 1 && code <= 3) return { label: "Partly cloudy", isRain: false };
+  return { label: "Clear", isRain: false };
+}
 
 export async function GET(req: NextRequest) {
   const auth = await resolveAuthenticatedUser(req);
-  const city = req.nextUrl.searchParams.get("city") || auth?.profile.city || "Bengaluru";
+  const city =
+    req.nextUrl.searchParams.get("city") || auth?.profile.city || "Bengaluru";
   const diet = auth?.profile.diet_type || "veg";
   const budget = auth?.profile.default_budget || 500;
 
@@ -50,29 +59,33 @@ export async function GET(req: NextRequest) {
   }
 
   let weatherNote: string | null = null;
-  const weatherKey = process.env.OPENWEATHER_API_KEY;
-  if (weatherKey) {
-    try {
-      const resp = await fetch(
-        `https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(city)},IN&units=metric&appid=${weatherKey}`,
-        { next: { revalidate: 1800 } }
-      );
-      if (resp.ok) {
-        const w = await resp.json();
-        const cond = (w.weather?.[0]?.main || "").toLowerCase();
-        const temp = Math.round(w.main?.temp ?? 26);
-        if (cond.includes("rain") || cond.includes("drizzle")) {
-          weatherNote = `Rainy (${temp}°C) in ${city} — hot pakoras, soup, or chai weather!`;
-          chips.unshift(`Rainy day comfort food in ${city} under ₹${budget}`);
-        } else if (temp >= 33) {
-          weatherNote = `Warm (${temp}°C) in ${city} — cool beverages, lassi, or light bowls recommended.`;
-        } else {
-          weatherNote = `${temp}°C in ${city}`;
-        }
+  try {
+    const { lat, lng } = getCityCenter(city);
+    const resp = await fetch(
+      `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,weather_code&timezone=Asia%2FKolkata`,
+      { next: { revalidate: 1800 } }
+    );
+    if (resp.ok) {
+      const w = await resp.json();
+      const temp = Math.round(w?.current?.temperature_2m ?? 26);
+      const code = Number(w?.current?.weather_code ?? 0);
+      const { label, isRain } = describeWmoCode(code);
+
+      if (isRain) {
+        weatherNote = `${label} (${temp}°C) in ${city} — hot chai & snacks weather!`;
+        chips.unshift(`Rainy-day hot comfort food in ${city} under ₹${budget}`);
+      } else if (temp >= 33) {
+        weatherNote = `Warm (${temp}°C) in ${city} — cool bowls & desserts recommended`;
+        chips.unshift(`Light, refreshing ${diet} meal in ${city} under ₹${budget}`);
+      } else if (temp <= 20) {
+        weatherNote = `Cool ${label.toLowerCase()} (${temp}°C) in ${city} — warm spicy comfort food!`;
+        chips.unshift(`Hot & spicy ${diet} comfort food in ${city} under ₹${budget}`);
+      } else {
+        weatherNote = `${label} ${temp}°C in ${city}`;
       }
-    } catch {
-      // Weather is optional; ignore failures
     }
+  } catch {
+    // Weather is best-effort; fallback cleanly
   }
 
   return NextResponse.json({
