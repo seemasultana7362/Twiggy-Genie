@@ -14,9 +14,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Twiggy Genie — AI Food Delivery & MCP Platform",
+  title: "Twiggy Genie — Cravings Delivered Smarter",
   description:
-    "AI-powered food delivery across Bengaluru, Mumbai, Delhi, Hyderabad, Chennai, and Pune with deterministic safety guardrails and remote MCP support.",
+    "Order your favourite biryani, dosas, chaats, desserts, and coffee from iconic restaurants across India with Twiggy Genie.",
 };
 
 export default function RootLayout({
