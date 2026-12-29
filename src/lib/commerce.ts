@@ -42,6 +42,7 @@ export interface SearchRestaurantsParams {
   query?: string;
   open_only?: boolean;
   max_price_band?: number;
+  min_rating?: number;
   diet?: DietType;
   limit?: number;
 }
@@ -63,6 +64,9 @@ export async function searchRestaurants(
 
   if (typeof params.max_price_band === "number") {
     q = q.lte("price_band", params.max_price_band);
+  }
+  if (typeof params.min_rating === "number" && params.min_rating > 0) {
+    q = q.gte("rating", params.min_rating);
   }
 
   const { data, error } = await q;

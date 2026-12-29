@@ -16,6 +16,10 @@ import {
   Users,
   Tag,
   RotateCcw,
+  Wrench,
+  ChevronDown,
+  ShieldAlert,
+  CheckCircle2,
 } from "lucide-react";
 import type { CartView, OrderRecord, OrderStatus, Profile } from "@/lib/types";
 import { CartPanel } from "./CartPanel";
@@ -53,6 +57,7 @@ export function GenieChat({ profile }: GenieChatProps) {
   const [voiceLang, setVoiceLang] = useState<"en-IN" | "hi-IN">("en-IN");
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [ttsEnabled, setTtsEnabled] = useState(false);
+  const [showTrace, setShowTrace] = useState(false);
   const [speechSupported, setSpeechSupported] = useState(false);
 
   const endRef = useRef<HTMLDivElement>(null);
@@ -378,6 +383,19 @@ export function GenieChat({ profile }: GenieChatProps) {
             )}
             <button
               type="button"
+              onClick={() => setShowTrace((v) => !v)}
+              title={showTrace ? "Hide tool-call trace" : "Show tool-call trace (G1)"}
+              aria-label={showTrace ? "Hide tool-call trace" : "Show tool-call trace"}
+              className={`rounded-lg border p-1.5 text-xs ${
+                showTrace
+                  ? "border-orange-300 bg-orange-50 text-orange-700"
+                  : "border-zinc-200 text-zinc-400 hover:bg-zinc-50 hover:text-zinc-600"
+              }`}
+            >
+              <Wrench className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
               onClick={() => setTtsEnabled((v) => !v)}
               title={
                 ttsEnabled
@@ -500,6 +518,64 @@ export function GenieChat({ profile }: GenieChatProps) {
                   m.role === "user" ? "items-end" : "items-start"
                 }`}
               >
+                {showTrace &&
+                  m.role === "assistant" &&
+                  m.toolInvocations &&
+                  m.toolInvocations.length > 0 && (
+                    <details className="mb-2 w-full max-w-[90%] rounded-xl border border-zinc-200 bg-zinc-50/90 text-xs">
+                      <summary className="flex cursor-pointer items-center justify-between px-3 py-2 font-medium text-zinc-700 select-none">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Wrench className="h-3.5 w-3.5 text-orange-600" />
+                          Tool-Call Trace ({m.toolInvocations.length}{" "}
+                          {m.toolInvocations.length === 1 ? "call" : "calls"})
+                        </span>
+                        <ChevronDown className="h-3.5 w-3.5 text-zinc-400" />
+                      </summary>
+                      <div className="divide-y divide-zinc-200 border-t border-zinc-200 px-3 py-2 space-y-2">
+                        {m.toolInvocations.map((inv) => {
+                          const resultObj =
+                            "result" in inv && inv.result && typeof inv.result === "object"
+                              ? (inv.result as Record<string, unknown>)
+                              : null;
+                          const isBlocked = Boolean(
+                            resultObj && resultObj.ok === false && resultObj.error
+                          );
+                          return (
+                            <div key={inv.toolCallId} className="pt-2 first:pt-0">
+                              <div className="flex items-center justify-between gap-2">
+                                <code className="font-semibold text-orange-700">
+                                  {inv.toolName}
+                                </code>
+                                {isBlocked ? (
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-semibold text-rose-700">
+                                    <ShieldAlert className="h-3 w-3" />
+                                    {String(resultObj?.error)}
+                                  </span>
+                                ) : "result" in inv ? (
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                                    <CheckCircle2 className="h-3 w-3" />
+                                    OK
+                                  </span>
+                                ) : (
+                                  <span className="text-[10px] text-zinc-400">
+                                    running…
+                                  </span>
+                                )}
+                              </div>
+                              <pre className="mt-1 overflow-x-auto rounded bg-white p-2 text-[10px] text-zinc-600 border border-zinc-100">
+                                args: {JSON.stringify(inv.args)}
+                              </pre>
+                              {"result" in inv && (
+                                <pre className="mt-1 max-h-36 overflow-auto rounded bg-white p-2 text-[10px] text-zinc-600 border border-zinc-100">
+                                  {JSON.stringify(inv.result, null, 2).slice(0, 1200)}
+                                </pre>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </details>
+                  )}
                 <div
                   className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
                     m.role === "user"

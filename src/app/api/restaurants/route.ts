@@ -19,6 +19,9 @@ export async function GET(req: NextRequest) {
     const maxPriceBand = sp.get("max_price_band")
       ? Number(sp.get("max_price_band"))
       : undefined;
+    const minRating = sp.get("min_rating")
+      ? Number(sp.get("min_rating"))
+      : undefined;
     const diet = (sp.get("diet") as DietType) || undefined;
     const limit = sp.get("limit") ? Number(sp.get("limit")) : 20;
 
@@ -29,6 +32,7 @@ export async function GET(req: NextRequest) {
         query,
         open_only: openOnly,
         max_price_band: maxPriceBand,
+        min_rating: minRating,
         diet,
         limit,
       });
@@ -44,6 +48,7 @@ export async function GET(req: NextRequest) {
       .order("rating", { ascending: false });
 
     if (maxPriceBand) q = q.lte("price_band", maxPriceBand);
+    if (minRating) q = q.gte("rating", minRating);
     const { data, error } = await q;
     if (error) throw new Error(error.message);
 

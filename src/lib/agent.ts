@@ -154,6 +154,7 @@ export function createGenieTools(userId: string, profile: Profile) {
         query: z.string().optional(),
         open_only: z.boolean().optional().default(true),
         max_price_band: z.number().int().min(1).max(4).optional(),
+        min_rating: z.number().min(1).max(5).optional(),
         limit: z.number().int().min(1).max(20).optional().default(8),
       }),
       execute: async (args) => wrapTool(() => searchRestaurants(userId, args)),

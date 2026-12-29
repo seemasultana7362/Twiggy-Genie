@@ -85,6 +85,12 @@ export function createTwiggyMcpServer(userId: string): McpServer {
         .max(4)
         .optional()
         .describe("Maximum price band from 1 (budget) to 4 (premium)"),
+      min_rating: z
+        .number()
+        .min(1)
+        .max(5)
+        .optional()
+        .describe("Minimum restaurant rating from 1.0 to 5.0"),
       limit: z
         .number()
         .int()
