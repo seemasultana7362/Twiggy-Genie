@@ -1,5 +1,4 @@
 import { createOpenAI } from "@ai-sdk/openai";
-import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { tool } from "ai";
 import { z } from "zod";
 import {
@@ -36,11 +35,17 @@ export function getLlmModel() {
   }
 
   if (googleKey) {
-    const google = createGoogleGenerativeAI({ apiKey: googleKey });
+    // Use Google's official OpenAI-compatible Gemini endpoint so multi-step
+    // tool calls work reliably on Gemini 3.5+ without v1beta thoughtSignature drops.
+    const googleOpenAI = createOpenAI({
+      baseURL: "https://generativelanguage.googleapis.com/v1beta/openai/",
+      apiKey: googleKey,
+      compatibility: "compatible",
+    });
     const geminiModel = configuredModel.startsWith("gemini-")
       ? configuredModel
-      : "gemini-2.5-flash";
-    return google(geminiModel);
+      : "gemini-3.5-flash-lite";
+    return googleOpenAI(geminiModel);
   }
 
   throw new Error(
