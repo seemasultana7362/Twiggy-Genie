@@ -177,7 +177,7 @@ export default async function HomePage() {
               <Zap className="h-5 w-5" />
             </div>
             <h3 className="mt-3 text-sm font-bold text-zinc-900">
-              Hot &amp; Fresh Until 3 AM
+              Hot &amp; Fresh Until 12 AM
             </h3>
             <p className="mt-1 text-xs text-zinc-600">
               From iconic heritage tiffins to late-night biryani &amp; desserts — track every
