@@ -68,24 +68,45 @@ export function GenieChat({ profile }: GenieChatProps) {
       if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
       try {
         window.speechSynthesis.cancel();
-        const cleaned = rawText
-          .replace(/[*_`#>~]/g, " ")
-          .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-          .replace(/\s+/g, " ")
-          .trim()
-          .slice(0, 450);
-        if (!cleaned) return;
 
-        const hasHindiScript = /[\u0900-\u097F]/.test(cleaned);
+        // Turn markdown/symbols into natural spoken Indian English / Hinglish
+        const lines = rawText
+          .replace(/cfm_[a-zA-Z0-9_]+/g, "") // never read confirmation IDs aloud
+          .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "") // strip emojis
+          .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+          .replace(/[*_`#>~|]/g, " ")
+          .replace(/₹\s*(\d[\d,]*)/g, "$1 rupees")
+          .replace(/(\d+)\s*[×x]\s+/gi, "$1 ")
+          .replace(/·|—|–/g, ", ")
+          .split(/\n+/)
+          .map((l) => l.replace(/^[-•\s]+/, "").trim())
+          .filter(Boolean);
+
+        // Keep only the essential lines: dishes, restaurant, qty, price/total, and confirmation/reorder question
+        const essential = lines.filter((l) =>
+          /rupees|total|cart|order|confirm|place|add|reorder|usual|which|should|shall|go ahead|ready|delivered|placed|cancelled|\?/i.test(
+            l
+          )
+        );
+        const spokenSource = (essential.length > 0 ? essential : lines)
+          .slice(0, 4)
+          .join(". ")
+          .replace(/\s+/g, " ")
+          .replace(/\.\s*\./g, ".")
+          .trim()
+          .slice(0, 280);
+
+        if (!spokenSource) return;
+
+        const hasHindiScript = /[\u0900-\u097F]/.test(spokenSource);
         const targetLang = hasHindiScript || voiceLang === "hi-IN" ? "hi-IN" : "en-IN";
         const voices = window.speechSynthesis.getVoices();
 
-        // Prefer natural Indian female human voices (avoid male voices like Rishi/Prabhat/Madhur)
-        const maleBlocklist = /rishi|prabhat|madhur|daniel|alex|fred|jorge/i;
+        const maleBlocklist = /rishi|prabhat|madhur|daniel|alex|fred|jorge|male/i;
         const preferredFemaleNames =
           targetLang === "hi-IN"
-            ? [/lekha/i, /swara/i, /google.*हिन्दी/i, /google.*hindi/i, /kalpana/i, /heera/i, /neerja/i, /veena/i]
-            : [/lekha/i, /veena/i, /neerja/i, /heera/i, /kavya/i, /aditi/i, /google.*english.*india/i, /samantha/i];
+            ? [/lekha.*enhanced|lekha/i, /swara/i, /google.*हिन्दी/i, /google.*hindi/i, /kalpana/i, /heera/i, /neerja/i, /veena/i]
+            : [/lekha.*enhanced|lekha.*premium|lekha/i, /neerja.*natural|neerja/i, /veena/i, /heera/i, /kavya/i, /aditi/i, /google.*english.*india/i, /samantha.*enhanced|samantha/i];
 
         const chosen =
           preferredFemaleNames
@@ -102,11 +123,11 @@ export function GenieChat({ profile }: GenieChatProps) {
           ) ||
           voices.find((v) => /female|woman|samantha|karen|moira|tessa/i.test(v.name));
 
-        const utter = new SpeechSynthesisUtterance(cleaned);
+        const utter = new SpeechSynthesisUtterance(spokenSource);
         utter.lang = chosen?.lang || targetLang;
         if (chosen) utter.voice = chosen;
-        utter.rate = 0.98;
-        utter.pitch = 1.06;
+        utter.rate = 0.94;
+        utter.pitch = 1.02;
         window.speechSynthesis.speak(utter);
       } catch {
         // ignore TTS failure
@@ -153,7 +174,21 @@ export function GenieChat({ profile }: GenieChatProps) {
     onFinish: (msg) => {
       refreshCommerce();
       if (ttsEnabled) {
-        speakIndianFemale(msg.content);
+        let finalText = msg.content;
+        if (Array.isArray(msg.parts) && msg.parts.length > 0) {
+          let lastToolIdx = -1;
+          msg.parts.forEach((p, idx) => {
+            if (p.type === "tool-invocation") lastToolIdx = idx;
+          });
+          const trailing = msg.parts
+            .slice(lastToolIdx + 1)
+            .filter((p): p is { type: "text"; text: string } => p.type === "text")
+            .map((p) => p.text)
+            .join("")
+            .trim();
+          if (trailing) finalText = trailing;
+        }
+        speakIndianFemale(finalText);
       }
     },
   });
