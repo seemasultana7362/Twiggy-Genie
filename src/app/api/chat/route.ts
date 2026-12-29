@@ -85,6 +85,13 @@ export async function POST(req: NextRequest) {
       maxSteps: 8,
       maxTokens: 600,
       temperature: 0.2,
+      providerOptions: {
+        google: {
+          thinkingConfig: {
+            thinkingBudget: 0,
+          },
+        },
+      },
       onError: ({ error }) => {
         console.error("[Chat Stream Error]", error);
       },
