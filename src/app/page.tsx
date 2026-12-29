@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Zap, Heart, Gift, Store, ArrowRight, Sparkles } from "lucide-react";
+import { Zap, Heart, Gift, Store, ArrowRight, Sparkles, ChevronDown } from "lucide-react";
 import { resolveAuthenticatedUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -60,6 +60,28 @@ const FOOD_SHOWCASE = [
     image:
       "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=400&q=80",
     delay: "2.8s",
+  },
+];
+
+const EXPLORE_ITEMS = [
+  {
+    question: "Popular cuisines near me",
+    answer:
+      "South Indian · North Indian · Andhra Biryani · Heritage Tiffins · Street Food & Chaats · Desserts & Ice Creams · Wood-Fired Pizza · Filter Coffee & Beverages · Chinese · Healthy Bowls",
+  },
+  {
+    question: "Top iconic restaurants in Bengaluru",
+    answer:
+      "Meghana Foods (Koramangala) · Vidyarthi Bhavan (Basavanagudi) · MTR (Lalbagh) · The Rameshwaram Cafe (Indiranagar) · CTR (Malleshwaram) · Corner House Ice Creams · Truffles · Nagarjuna · Empire Restaurant · Toit Kitchen · VV Puram Food Street · Nandhana Palace",
+  },
+  {
+    question: "Cities we deliver to",
+    answer: "Bengaluru · Mumbai · Delhi · Hyderabad · Chennai · Pune",
+  },
+  {
+    question: "Popular dishes near me",
+    answer:
+      "Meghana Special Boneless Chicken Biryani · Vidyarthi Bhavan Benne Masala Dosa · Ghee Podi Thatte Idli · Death By Chocolate (DBC) · MTR Rava Idli · Jain Veg Dum Biryani · Hot Bele Holige · All American Cheese Burger · Andhra Veg Meals · Brass-Tumbler Filter Coffee",
   },
 ];
 
@@ -212,6 +234,157 @@ export default async function HomePage() {
           </div>
         </div>
       </div>
+
+      {/* Zomato-Style "Explore options near me" (4 Expandable Cards) */}
+      <section className="mt-14 space-y-4">
+        <h2 className="text-2xl font-bold tracking-tight text-zinc-900">
+          Explore options near me
+        </h2>
+
+        <div className="space-y-3">
+          {EXPLORE_ITEMS.map((item) => (
+            <details
+              key={item.question}
+              className="group rounded-xl border border-zinc-200 bg-white shadow-2xs transition-colors hover:border-zinc-300"
+            >
+              <summary className="flex cursor-pointer items-center justify-between px-6 py-4 text-base font-medium text-zinc-800 select-none">
+                <span>{item.question}</span>
+                <ChevronDown className="h-5 w-5 text-zinc-500 transition-transform duration-200 group-open:rotate-180" />
+              </summary>
+              <div className="border-t border-zinc-100 px-6 py-4 text-sm leading-relaxed text-zinc-600">
+                {item.answer}
+              </div>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      {/* Zomato-Style Twiggy Genie Footer */}
+      <footer className="mt-16 border-t border-zinc-200 pt-10 pb-8 text-zinc-600">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-2 font-extrabold text-zinc-900 text-2xl tracking-tight">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-orange-500 to-rose-600 text-white shadow-xs">
+              <Sparkles className="h-4 w-4" />
+            </span>
+            <span>
+              Twiggy <span className="text-orange-600">Genie</span>
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 text-xs font-medium text-zinc-700">
+            <span className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5">
+              🇮🇳 India
+            </span>
+            <span className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5">
+              English / हिन्दी
+            </span>
+          </div>
+        </div>
+
+        <div className="mt-8 grid grid-cols-2 gap-8 sm:grid-cols-4 text-xs">
+          <div className="space-y-2.5">
+            <h4 className="font-bold uppercase tracking-wider text-zinc-900">
+              About Twiggy Genie
+            </h4>
+            <ul className="space-y-2 text-zinc-500">
+              <li>
+                <Link href="/restaurants" className="hover:text-zinc-900">
+                  Who We Are
+                </Link>
+              </li>
+              <li>
+                <Link href="/restaurants" className="hover:text-zinc-900">
+                  Bengaluru Legends
+                </Link>
+              </li>
+              <li>
+                <Link href="/chat" className="hover:text-zinc-900">
+                  Personal Food Genie
+                </Link>
+              </li>
+              <li>
+                <Link href="/profile" className="hover:text-zinc-900">
+                  Your Taste Memory
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          <div className="space-y-2.5">
+            <h4 className="font-bold uppercase tracking-wider text-zinc-900">
+              Explore
+            </h4>
+            <ul className="space-y-2 text-zinc-500">
+              <li>
+                <Link href="/restaurants" className="hover:text-zinc-900">
+                  Order Food Online
+                </Link>
+              </li>
+              <li>
+                <Link href="/restaurants" className="hover:text-zinc-900">
+                  Group Ordering
+                </Link>
+              </li>
+              <li>
+                <Link href="/chat" className="hover:text-zinc-900">
+                  Voice &amp; Hinglish Chat
+                </Link>
+              </li>
+              <li>
+                <Link href="/chat" className="hover:text-zinc-900">
+                  Weather &amp; Meal Picks
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          <div className="space-y-2.5">
+            <h4 className="font-bold uppercase tracking-wider text-zinc-900">
+              Diet &amp; Safety
+            </h4>
+            <ul className="space-y-2 text-zinc-500">
+              <li>
+                <Link href="/profile" className="hover:text-zinc-900">
+                  Pure Veg &amp; Jain Friendly
+                </Link>
+              </li>
+              <li>
+                <Link href="/profile" className="hover:text-zinc-900">
+                  Allergen Protection
+                </Link>
+              </li>
+              <li>
+                <Link href="/profile" className="hover:text-zinc-900">
+                  Smart Budget Guard
+                </Link>
+              </li>
+              <li>
+                <Link href="/chat" className="hover:text-zinc-900">
+                  Live Order Tracking
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          <div className="space-y-2.5">
+            <h4 className="font-bold uppercase tracking-wider text-zinc-900">
+              Cities
+            </h4>
+            <ul className="space-y-2 text-zinc-500">
+              <li>Bengaluru &amp; Hyderabad</li>
+              <li>Mumbai &amp; Pune</li>
+              <li>Delhi &amp; Chennai</li>
+              <li className="pt-1 text-zinc-400">Open daily · Fresh &amp; hot</li>
+            </ul>
+          </div>
+        </div>
+
+        <p className="mt-10 border-t border-zinc-200 pt-5 text-[11px] leading-relaxed text-zinc-400">
+          By continuing past this page, you agree to Twiggy Genie&apos;s Terms of Service,
+          Privacy Policy, and Food Safety Standards. All trademarks are properties of their
+          respective owners. 2026 © Twiggy Genie. All rights reserved.
+        </p>
+      </footer>
     </div>
   );
 }
