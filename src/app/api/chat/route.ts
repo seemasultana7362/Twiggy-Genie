@@ -7,6 +7,7 @@ import {
   createGenieTools,
   getLlmModel,
 } from "@/lib/agent";
+import { createNativeGeminiStreamResponse } from "@/lib/gemini-runner";
 import { handleApiError, unauthorizedResponse } from "@/lib/api-utils";
 
 export const runtime = "nodejs";
@@ -75,23 +76,39 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const model = getLlmModel();
     const pastOrders = await listOrders(auth.userId).catch(() => []);
+    const systemPrompt = buildGenieSystemPrompt(auth.profile, pastOrders);
+
+    // Use native Gemini runner when using Google AI Studio key + gemini-* model
+    // so Gemini 3.5 thoughtSignature multi-step tool calls work 100% reliably.
+    const googleKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+    const configuredModel = process.env.LLM_MODEL || "gemini-3.5-flash-lite";
+    if (
+      googleKey &&
+      (configuredModel.startsWith("gemini-") || !process.env.OPENROUTER_API_KEY)
+    ) {
+      const geminiModel = configuredModel.startsWith("gemini-")
+        ? configuredModel
+        : "gemini-3.5-flash-lite";
+      return createNativeGeminiStreamResponse({
+        apiKey: googleKey,
+        model: geminiModel,
+        systemPrompt,
+        messages,
+        userId: auth.userId,
+        profile: auth.profile,
+      });
+    }
+
+    const model = getLlmModel();
     const result = streamText({
       model,
-      system: buildGenieSystemPrompt(auth.profile, pastOrders),
+      system: systemPrompt,
       messages,
       tools: createGenieTools(auth.userId, auth.profile),
       maxSteps: 8,
       maxTokens: 600,
       temperature: 0.2,
-      providerOptions: {
-        google: {
-          thinkingConfig: {
-            thinkingBudget: 0,
-          },
-        },
-      },
       onError: ({ error }) => {
         console.error("[Chat Stream Error]", error);
       },
