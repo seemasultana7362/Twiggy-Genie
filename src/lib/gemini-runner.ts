@@ -279,42 +279,82 @@ export function createNativeGeminiStreamResponse(params: {
           })
         );
 
+        const fallbackModels = Array.from(
+          new Set([
+            params.model,
+            "gemini-3.5-flash",
+            "gemini-2.5-flash-lite",
+            "gemini-2.0-flash",
+          ])
+        );
+
         let totalPromptTokens = 0;
         let totalCompletionTokens = 0;
 
         for (let step = 0; step < 8; step++) {
-          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-            params.model
-          )}:generateContent?key=${encodeURIComponent(params.apiKey)}`;
+          let data: Record<string, unknown> | null = null;
+          let lastErr = "Gemini API error";
 
-          const resp = await fetch(url, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              systemInstruction: { parts: [{ text: params.systemPrompt }] },
-              contents,
-              tools: [{ functionDeclarations: GEMINI_TOOL_DECLARATIONS }],
-              generationConfig: {
-                temperature: 0.2,
-                maxOutputTokens: 700,
-              },
-            }),
-          });
+          // Try configured model first; on 429/503 high-demand spikes, retry & fall back cleanly
+          for (const candidateModel of fallbackModels) {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+              candidateModel
+            )}:generateContent?key=${encodeURIComponent(params.apiKey)}`;
 
-          const data = await resp.json();
-          if (!resp.ok) {
-            const errMsg =
-              data?.error?.message || `Gemini API error (${resp.status})`;
-            send("3", errMsg);
+            let succeeded = false;
+            for (let attempt = 0; attempt < 2; attempt++) {
+              const resp = await fetch(url, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  systemInstruction: { parts: [{ text: params.systemPrompt }] },
+                  contents,
+                  tools: [{ functionDeclarations: GEMINI_TOOL_DECLARATIONS }],
+                  generationConfig: {
+                    temperature: 0.2,
+                    maxOutputTokens: 700,
+                  },
+                }),
+              });
+
+              const json = (await resp.json().catch(() => ({}))) as Record<
+                string,
+                unknown
+              >;
+              if (resp.ok) {
+                data = json;
+                succeeded = true;
+                break;
+              }
+
+              const errObj = json?.error as { message?: string } | undefined;
+              lastErr = errObj?.message || `Gemini API error (${resp.status})`;
+
+              if (resp.status === 503 || resp.status === 429) {
+                await new Promise((r) => setTimeout(r, 700 * (attempt + 1)));
+                continue;
+              }
+              // Non-transient error (e.g. 404 model unavailable) -> try next fallback model
+              break;
+            }
+            if (succeeded) break;
+          }
+
+          if (!data) {
+            send("3", lastErr);
             break;
           }
 
-          totalPromptTokens += Number(data?.usageMetadata?.promptTokenCount || 0);
-          totalCompletionTokens += Number(
-            data?.usageMetadata?.candidatesTokenCount || 0
-          );
+          const usageMeta = data?.usageMetadata as
+            | { promptTokenCount?: number; candidatesTokenCount?: number }
+            | undefined;
+          totalPromptTokens += Number(usageMeta?.promptTokenCount || 0);
+          totalCompletionTokens += Number(usageMeta?.candidatesTokenCount || 0);
 
-          const candidate = data?.candidates?.[0];
+          const candidates = data?.candidates as
+            | Array<{ content?: { parts?: Array<Record<string, unknown>> } }>
+            | undefined;
+          const candidate = candidates?.[0];
           const rawParts: Array<Record<string, unknown>> =
             candidate?.content?.parts ?? [];
 
