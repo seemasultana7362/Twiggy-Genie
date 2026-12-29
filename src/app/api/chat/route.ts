@@ -19,7 +19,9 @@ export async function POST(req: NextRequest) {
     if (!auth) return unauthorizedResponse();
 
     const body = await req.json();
-    const messages = Array.isArray(body?.messages) ? body.messages : [];
+    const rawMessages = Array.isArray(body?.messages) ? body.messages : [];
+    // Keep the most recent 12 turns to keep token usage & credit reservation low
+    const messages = rawMessages.slice(-12);
 
     const model = getLlmModel();
     const pastOrders = await listOrders(auth.userId).catch(() => []);
@@ -29,7 +31,7 @@ export async function POST(req: NextRequest) {
       messages: convertToCoreMessages(messages),
       tools: createGenieTools(auth.userId, auth.profile),
       maxSteps: 8,
-      maxTokens: 1024,
+      maxTokens: 600,
       temperature: 0.2,
       onError: ({ error }) => {
         console.error("[Chat Stream Error]", error);
